@@ -2,7 +2,48 @@
 import { useEffect, useState } from "react";
 import "./App.css";
 
-const API_URL = "http://127.0.0.1:8000";
+const API_URL =
+  import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
+
+function getWeatherIcon(code) {
+  if (code === 0) return "☀️";
+  if ([1, 2].includes(code)) return "🌤️";
+  if (code === 3) return "☁️";
+  if ([45, 48].includes(code)) return "🌫️";
+  if ([51, 53, 55, 56, 57].includes(code)) return "🌦️";
+  if ([61, 63, 65, 66, 67, 80, 81, 82].includes(code))
+    return "🌧️";
+  if ([71, 73, 75, 77, 85, 86].includes(code))
+    return "❄️";
+  if ([95, 96, 99].includes(code)) return "⛈️";
+  return "🌡️";
+}
+
+function getWeatherDescription(code) {
+  if (code === 0) return "Clear";
+  if ([1, 2].includes(code)) return "Partly cloudy";
+  if (code === 3) return "Cloudy";
+  if ([45, 48].includes(code)) return "Fog";
+  if ([51, 53, 55, 56, 57].includes(code))
+    return "Drizzle";
+  if ([61, 63, 65, 66, 67, 80, 81, 82].includes(code))
+    return "Rain";
+  if ([71, 73, 75, 77, 85, 86].includes(code))
+    return "Snow";
+  if ([95, 96, 99].includes(code)) return "Thunderstorm";
+  return "Weather";
+}
+
+function formatForecastDay(dateString, index) {
+  if (index === 0) return "Today";
+  if (index === 1) return "Tomorrow";
+
+  const date = new Date(`${dateString}T12:00:00`);
+
+  return date.toLocaleDateString("en-IN", {
+    weekday: "short",
+  });
+}
 
 function App() {
   const [district, setDistrict] = useState("Shimla");
@@ -18,7 +59,6 @@ function App() {
   const [error, setError] = useState("");
   const [activePage, setActivePage] = useState("Dashboard");
 
-  // Navigation
   const navigation = [
     { name: "Dashboard", icon: "▦" },
     { name: "Weather Forecast", icon: "☁" },
@@ -27,7 +67,7 @@ function App() {
     { name: "Advisory Centre", icon: "◎" },
   ];
 
-  // Load districts from backend
+  // LOAD DISTRICTS
   useEffect(() => {
     let active = true;
 
@@ -42,10 +82,10 @@ function App() {
         const data = await response.json();
 
         if (active) {
-          setDistricts(data.districts);
+          setDistricts(data.districts || []);
 
           if (
-            data.districts.length &&
+            data.districts?.length &&
             !data.districts.includes(district)
           ) {
             setDistrict(data.districts[0]);
@@ -63,7 +103,7 @@ function App() {
     };
   }, []);
 
-  // Load weather, risk and advisory
+  // LOAD WEATHER, RISK AND ADVISORY
   useEffect(() => {
     let active = true;
 
@@ -83,12 +123,16 @@ function App() {
             fetch(
               `${API_URL}/advisory/${encodeURIComponent(
                 district
-              )}?language=${languageCode}&group=${group}`
+              )}?language=${languageCode}&group=${encodeURIComponent(
+                group
+              )}`
             ),
           ]);
 
         if (!riskResponse.ok) {
-          throw new Error("Unable to fetch weather information");
+          throw new Error(
+            "Unable to fetch weather information"
+          );
         }
 
         if (!advisoryResponse.ok) {
@@ -123,7 +167,7 @@ function App() {
     };
   }, [district, language, group]);
 
-  // Format advisory response
+  // FORMAT ADVISORY
   const advisoryText = () => {
     if (!advisory) {
       return "Your personalised advisory will appear here.";
@@ -144,13 +188,20 @@ function App() {
       .join(" ");
   };
 
-  // Risk information
+  // RISK INFORMATION
   const riskScore = Number(risk?.risk_score ?? 0);
   const riskLevel = risk?.risk_level ?? "Loading";
 
-  // Weather condition
+  // FORECAST DATA
+  const forecast = Array.isArray(weather?.forecast)
+    ? weather.forecast
+    : [];
+
+  // WEATHER CONDITION
   const getWeatherLabel = () => {
-    if (!weather) return "Weather information unavailable";
+    if (!weather) {
+      return "Weather information unavailable";
+    }
 
     if (weather.temperature <= 5) {
       return "❄ Cold Weather";
@@ -163,16 +214,17 @@ function App() {
     return "☀ Moderate Weather";
   };
 
-  // Visibility conversion: metres to kilometres
-  const visibility = weather?.visibility != null
-    ? (weather.visibility / 1000).toFixed(1)
-    : "--";
+  // VISIBILITY CONVERSION: METRES TO KILOMETRES
+  const visibility =
+    weather?.visibility != null
+      ? (weather.visibility / 1000).toFixed(1)
+      : "--";
 
-  // Main UI
   return (
     <div className="app-container">
 
       {/* SIDEBAR */}
+
       <aside className="sidebar">
 
         <div className="brand">
@@ -205,15 +257,18 @@ function App() {
       </aside>
 
       {/* MAIN CONTENT */}
+
       <main className="main-content">
 
         {/* HEADER */}
+
         <header className="top-header">
 
           <div>
             <h1>{activePage}</h1>
+
             <p>
-              Cold Wave Intelligence & Early Warning System
+              Cold Wave Intelligence &amp; Early Warning System
             </p>
           </div>
 
@@ -221,6 +276,7 @@ function App() {
             className="district-select"
             value={district}
             onChange={(e) => setDistrict(e.target.value)}
+            aria-label="Select district"
           >
             {districts.map((name) => (
               <option key={name} value={name}>
@@ -232,6 +288,7 @@ function App() {
         </header>
 
         {/* WELCOME BANNER */}
+
         <section className="welcome-banner">
 
           <div>
@@ -265,6 +322,7 @@ function App() {
         </section>
 
         {/* ERROR MESSAGE */}
+
         {error && (
           <div className="error-box">
             ⚠️ {error}. Please check whether your backend is running.
@@ -272,6 +330,7 @@ function App() {
         )}
 
         {/* LOADING */}
+
         {loading && (
           <div className="loading-box">
             Loading live weather intelligence...
@@ -279,9 +338,11 @@ function App() {
         )}
 
         {/* WEATHER METRICS */}
+
         <section className="weather-metrics">
 
           {/* TEMPERATURE */}
+
           <div className="metric-card temperature-card">
 
             <p>Current Temperature</p>
@@ -301,13 +362,12 @@ function App() {
           </div>
 
           {/* HUMIDITY */}
+
           <div className="metric-card">
 
             <p>Humidity</p>
 
-            <h2>
-              {weather?.humidity ?? "--"}%
-            </h2>
+            <h2>{weather?.humidity ?? "--"}%</h2>
 
             <span>Relative humidity</span>
 
@@ -316,13 +376,12 @@ function App() {
           </div>
 
           {/* WIND SPEED */}
+
           <div className="metric-card">
 
             <p>Wind Speed</p>
 
-            <h2>
-              {weather?.wind_speed ?? "--"} m/s
-            </h2>
+            <h2>{weather?.wind_speed ?? "--"} m/s</h2>
 
             <span>Current wind conditions</span>
 
@@ -331,6 +390,7 @@ function App() {
           </div>
 
           {/* VISIBILITY */}
+
           <div className="metric-card">
 
             <p>Visibility</p>
@@ -346,6 +406,7 @@ function App() {
         </section>
 
         {/* WEATHER OVERVIEW */}
+
         <section className="overview-section">
 
           <div className="section-heading">
@@ -355,31 +416,107 @@ function App() {
 
           <div className="overview-grid">
 
-            {/* FORECAST */}
+            {/* SEVEN DAY FORECAST */}
+
             <div className="panel forecast-panel">
 
               <div className="panel-heading">
+
                 <h3>7-Day Forecast</h3>
-                <span className="live-tag">FORECAST</span>
-              </div>
 
-              <div className="forecast-empty">
-
-                <span className="forecast-icon">🌤️</span>
-
-                <h4>Forecast integration pending</h4>
-
-                <p>
-                  The live weather API currently provides
-                  current conditions. A seven-day forecast
-                  will be added through the forecast service.
-                </p>
+                <span className="live-tag">
+                  LIVE FORECAST
+                </span>
 
               </div>
+
+              {forecast.length > 0 ? (
+
+                <div className="forecast-list">
+
+                  {forecast.map((day, index) => (
+
+                    <div
+                      className="forecast-row"
+                      key={day.date}
+                    >
+
+                      <div className="forecast-day">
+
+                        <strong>
+                          {formatForecastDay(day.date, index)}
+                        </strong>
+
+                        <span>{day.date}</span>
+
+                      </div>
+
+                      <div className="forecast-condition">
+
+                        <span className="forecast-row-icon">
+                          {getWeatherIcon(day.weather_code)}
+                        </span>
+
+                        <span>
+                          {getWeatherDescription(day.weather_code)}
+                        </span>
+
+                      </div>
+
+                      <div className="forecast-temperatures">
+
+                        <strong>
+                          {day.temperature_max != null
+                            ? `${Math.round(day.temperature_max)}°`
+                            : "--"}
+                        </strong>
+
+                        <span>
+                          {day.temperature_min != null
+                            ? `${Math.round(day.temperature_min)}°`
+                            : "--"}
+                        </span>
+
+                      </div>
+
+                      <div className="forecast-rain">
+                        💧 {day.precipitation_probability ?? 0}%
+                      </div>
+
+                    </div>
+
+                  ))}
+
+                </div>
+
+              ) : (
+
+                <div className="forecast-empty">
+
+                  <span className="forecast-icon">
+                    🌤️
+                  </span>
+
+                  <h4>
+                    {loading
+                      ? "Loading forecast..."
+                      : "Forecast unavailable"}
+                  </h4>
+
+                  <p>
+                    {loading
+                      ? "Please wait while we retrieve the seven-day forecast."
+                      : "The forecast could not be loaded. Check the backend weather service and try again."}
+                  </p>
+
+                </div>
+
+              )}
 
             </div>
 
             {/* RISK ASSESSMENT */}
+
             <div className="panel risk-panel">
 
               <h3>Cold Wave Risk Assessment</h3>
@@ -440,6 +577,7 @@ function App() {
         </section>
 
         {/* SMART WEATHER ADVISORY */}
+
         <section className="advisory-section">
 
           <div className="section-heading">
@@ -456,11 +594,14 @@ function App() {
                 <h3>Personalised Weather Advisory</h3>
               </div>
 
-              <span className="live-tag">AI ADVISORY</span>
+              <span className="live-tag">
+                AI ADVISORY
+              </span>
 
             </div>
 
             {/* VULNERABLE GROUP */}
+
             <div className="group-selector">
 
               <label htmlFor="group">
@@ -483,6 +624,7 @@ function App() {
             </div>
 
             {/* ADVISORY TEXT */}
+
             <p className="advisory-text">
               {loading
                 ? "Generating your advisory..."
@@ -502,6 +644,7 @@ function App() {
         </section>
 
         {/* FOOTER */}
+
         <footer className="main-footer">
 
           <div>

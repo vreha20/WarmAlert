@@ -29,18 +29,41 @@ def get_weather(district):
             "precipitation",
             "weather_code"
         ],
+        "daily": [
+            "weather_code",
+            "temperature_2m_max",
+            "temperature_2m_min",
+            "precipitation_probability_max"
+        ],
+        "forecast_days": 7,
         "timezone": "Asia/Kolkata"
     }
 
     response = requests.get(
         WEATHER_URL,
         params=params,
-        timeout=15
+        timeout=20
     )
+
     response.raise_for_status()
 
     data = response.json()
+
     current = data["current"]
+    daily = data["daily"]
+
+    forecast = []
+
+    for i in range(len(daily["time"])):
+        forecast.append({
+            "date": daily["time"][i],
+            "weather_code": daily["weather_code"][i],
+            "temperature_max": daily["temperature_2m_max"][i],
+            "temperature_min": daily["temperature_2m_min"][i],
+            "precipitation_probability": (
+                daily["precipitation_probability_max"][i]
+            )
+        })
 
     return {
         "district": district,
@@ -48,8 +71,9 @@ def get_weather(district):
         "feels_like": current["apparent_temperature"],
         "humidity": current["relative_humidity_2m"],
         "wind_speed": current["wind_speed_10m"],
-        "visibility": current["visibility"],
+        "visibility": current.get("visibility"),
         "precipitation": current["precipitation"],
         "weather_code": current["weather_code"],
-        "observed_at": current["time"]
+        "observed_at": current["time"],
+        "forecast": forecast
     }
